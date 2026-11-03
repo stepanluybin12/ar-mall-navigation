@@ -1,0 +1,118 @@
+{
+  "search": [
+    "S1"
+  ],
+  "normal": {
+    "status": "ok",
+    "path": [
+      "A",
+      "B",
+      "C",
+      "F",
+      "G"
+    ],
+    "distance_m": 28,
+    "instructions": [
+      {
+        "from": "A",
+        "to": "B",
+        "type": "move",
+        "length_m": 10,
+        "yaw_deg": 90.0
+      },
+      {
+        "from": "B",
+        "to": "C",
+        "type": "move",
+        "length_m": 8,
+        "yaw_deg": 90.0
+      },
+      {
+        "from": "C",
+        "to": "F",
+        "type": "change_floor",
+        "kind": "stairs",
+        "target_floor": "F2"
+      },
+      {
+        "from": "F",
+        "to": "G",
+        "type": "move",
+        "length_m": 6,
+        "yaw_deg": 90.0
+      },
+      {
+        "type": "arrived",
+        "node": "G"
+      }
+    ]
+  },
+  "step_free": {
+    "status": "ok",
+    "path": [
+      "A",
+      "B",
+      "E",
+      "F",
+      "G"
+    ],
+    "distance_m": 32,
+    "instructions": [
+      {
+        "from": "A",
+        "to": "B",
+        "type": "move",
+        "length_m": 10,
+        "yaw_deg": 90.0
+      },
+      {
+        "from": "B",
+        "to": "E",
+        "type": "change_floor",
+        "kind": "lift",
+        "target_floor": "F2"
+      },
+      {
+        "from": "E",
+        "to": "F",
+        "type": "move",
+        "length_m": 8,
+        "yaw_deg": 90.0
+      },
+      {
+        "from": "F",
+        "to": "G",
+        "type": "move",
+        "length_m": 6,
+        "yaw_deg": 90.0
+      },
+      {
+        "type": "arrived",
+        "node": "G"
+      }
+    ]
+  },
+  "unreachable": {
+    "status": "unreachable",
+    "path": [],
+    "distance_m": null,
+    "instructions": [
+      {
+        "type": "unreachable"
+      }
+    ]
+  },
+  "same_node": {
+    "status": "ok",
+    "path": [
+      "A"
+    ],
+    "distance_m": 0,
+    "instructions": [
+      {
+        "type": "arrived",
+        "node": "A"
+      }
+    ]
+  }
+}

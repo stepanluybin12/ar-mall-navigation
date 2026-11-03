@@ -1,0 +1,20 @@
+test_disabled_transitions (test_navigation.NavigationTests.test_disabled_transitions) ... ok
+test_duplicate_passage (test_navigation.NavigationTests.test_duplicate_passage) ... ok
+test_empty_query (test_navigation.NavigationTests.test_empty_query) ... ok
+test_inactive (test_navigation.NavigationTests.test_inactive) ... ok
+test_instructions (test_navigation.NavigationTests.test_instructions) ... ok
+test_invalid_endpoint (test_navigation.NavigationTests.test_invalid_endpoint) ... ok
+test_missing_shop (test_navigation.NavigationTests.test_missing_shop) ... ok
+test_negative_weight (test_navigation.NavigationTests.test_negative_weight) ... ok
+test_normal (test_navigation.NavigationTests.test_normal) ... ok
+test_same_node (test_navigation.NavigationTests.test_same_node) ... ok
+test_search (test_navigation.NavigationTests.test_search) ... ok
+test_step_free (test_navigation.NavigationTests.test_step_free) ... ok
+test_unknown_reference (test_navigation.NavigationTests.test_unknown_reference) ... ok
+test_unreachable (test_navigation.NavigationTests.test_unreachable) ... ok
+test_valid (test_navigation.NavigationTests.test_valid) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.000s
+
+OK

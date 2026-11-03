@@ -1,0 +1,209 @@
+{
+  "floors": [
+    {
+      "id": "F1",
+      "number": 1,
+      "name": "Первый этаж"
+    },
+    {
+      "id": "F2",
+      "number": 2,
+      "name": "Второй этаж"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "floor_id": "F1",
+      "x": 0,
+      "z": 0,
+      "kind": "entrance"
+    },
+    {
+      "id": "B",
+      "floor_id": "F1",
+      "x": 10,
+      "z": 0,
+      "kind": "junction"
+    },
+    {
+      "id": "C",
+      "floor_id": "F1",
+      "x": 18,
+      "z": 0,
+      "kind": "junction"
+    },
+    {
+      "id": "D",
+      "floor_id": "F1",
+      "x": 25,
+      "z": 0,
+      "kind": "shop"
+    },
+    {
+      "id": "E",
+      "floor_id": "F2",
+      "x": 10,
+      "z": 0,
+      "kind": "junction"
+    },
+    {
+      "id": "F",
+      "floor_id": "F2",
+      "x": 18,
+      "z": 0,
+      "kind": "junction"
+    },
+    {
+      "id": "G",
+      "floor_id": "F2",
+      "x": 24,
+      "z": 0,
+      "kind": "shop"
+    },
+    {
+      "id": "Z",
+      "floor_id": "F2",
+      "x": 40,
+      "z": 0,
+      "kind": "shop"
+    }
+  ],
+  "passages": [
+    {
+      "source": "A",
+      "target": "B",
+      "length_m": 10,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "B",
+      "target": "A",
+      "length_m": 10,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "B",
+      "target": "C",
+      "length_m": 8,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "C",
+      "target": "B",
+      "length_m": 8,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "C",
+      "target": "D",
+      "length_m": 7,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "D",
+      "target": "C",
+      "length_m": 7,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "B",
+      "target": "D",
+      "length_m": 30,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "D",
+      "target": "B",
+      "length_m": 30,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "B",
+      "target": "E",
+      "length_m": 8,
+      "kind": "lift",
+      "enabled": true
+    },
+    {
+      "source": "E",
+      "target": "B",
+      "length_m": 8,
+      "kind": "lift",
+      "enabled": true
+    },
+    {
+      "source": "E",
+      "target": "F",
+      "length_m": 8,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "F",
+      "target": "E",
+      "length_m": 8,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "C",
+      "target": "F",
+      "length_m": 4,
+      "kind": "stairs",
+      "enabled": true
+    },
+    {
+      "source": "F",
+      "target": "C",
+      "length_m": 4,
+      "kind": "stairs",
+      "enabled": true
+    },
+    {
+      "source": "F",
+      "target": "G",
+      "length_m": 6,
+      "kind": "corridor",
+      "enabled": true
+    },
+    {
+      "source": "G",
+      "target": "F",
+      "length_m": 6,
+      "kind": "corridor",
+      "enabled": true
+    }
+  ],
+  "shops": [
+    {
+      "id": "S1",
+      "name": "Книги",
+      "category": "Книги",
+      "node_id": "G",
+      "active": true
+    },
+    {
+      "id": "S2",
+      "name": "Кафе",
+      "category": "Питание",
+      "node_id": "D",
+      "active": true
+    },
+    {
+      "id": "S3",
+      "name": "Закрыт",
+      "category": "Одежда",
+      "node_id": "Z",
+      "active": false
+    }
+  ]
+}
