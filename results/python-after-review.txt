@@ -1,0 +1,21 @@
+test_missing_length_names_the_record_and_field (test_export_plan.ExportPlanTests) ... ok
+test_disabled_transitions (test_navigation.NavigationTests) ... ok
+test_duplicate_passage (test_navigation.NavigationTests) ... ok
+test_empty_query (test_navigation.NavigationTests) ... ok
+test_inactive (test_navigation.NavigationTests) ... ok
+test_instructions (test_navigation.NavigationTests) ... ok
+test_invalid_endpoint (test_navigation.NavigationTests) ... ok
+test_missing_shop (test_navigation.NavigationTests) ... ok
+test_negative_weight (test_navigation.NavigationTests) ... ok
+test_normal (test_navigation.NavigationTests) ... ok
+test_same_node (test_navigation.NavigationTests) ... ok
+test_search (test_navigation.NavigationTests) ... ok
+test_step_free (test_navigation.NavigationTests) ... ok
+test_unknown_reference (test_navigation.NavigationTests) ... ok
+test_unreachable (test_navigation.NavigationTests) ... ok
+test_valid (test_navigation.NavigationTests) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.017s
+
+OK

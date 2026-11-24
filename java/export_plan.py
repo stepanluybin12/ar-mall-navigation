@@ -25,11 +25,32 @@ def cell(value):
 def main(input_path, output_path):
     plan = json.loads(Path(input_path).read_text(encoding="utf-8"))
     rows = []
+    if not isinstance(plan, dict):
+        raise ValueError("Ожидается объект карты")
     for collection, (label, *fields) in COLUMNS.items():
-        rows.extend("\t".join([label, *(cell(row[key]) for key in fields)])
-                    for row in plan[collection])
+        records = plan.get(collection)
+        if not isinstance(records, list):
+            raise ValueError(f"{collection}: ожидается массив записей")
+        for index, record in enumerate(records):
+            location = f"{collection}[{index}]"
+            if not isinstance(record, dict):
+                raise ValueError(f"{location}: ожидается объект")
+            columns = [label]
+            for key in fields:
+                if key not in record:
+                    raise ValueError(f"{location}.{key}: отсутствует обязательное поле")
+                try:
+                    columns.append(cell(record[key]))
+                except ValueError as error:
+                    raise ValueError(f"{location}.{key}: {error}") from error
+            rows.append("\t".join(columns))
     Path(output_path).write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    if len(sys.argv) != 3:
+        sys.exit("Использование: export_plan.py <карта.json> <карта.tsv>")
+    try:
+        main(*sys.argv[1:])
+    except (OSError, ValueError) as error:
+        sys.exit(f"{Path(sys.argv[1]).name}: {error}")

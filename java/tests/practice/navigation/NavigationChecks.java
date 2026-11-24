@@ -59,6 +59,15 @@ public final class NavigationChecks {
                 new MallMap(floors, nodes, List.of(edges.getFirst(), edges.getFirst()), List.of()));
         expectInvalid("несуществующая точка магазина", () -> new MallMap(floors, nodes, edges,
                 List.of(new Shop("S", "Книги", "Товары", "Z", true))));
+        var colocated = List.of(map.node("A"), new Node("B", "F1", 0, 0, "junction"));
+        expectInvalid("совпадающие координаты концов на одном этаже", () ->
+                new MallMap(floors, colocated, edges, List.of()));
+        expectInvalid("пустой маршрут между разными точками", () ->
+                new Router.Route("A", "B", List.of(), 0));
+        expectInvalid("разрыв цепочки проходов", () -> new Router.Route("A", "C", List.of(
+                edges.getFirst(), new Passage("D", "C", 1, Kind.CORRIDOR, true)), 2));
+        expectInvalid("длина маршрута расходится с суммой проходов", () ->
+                new Router.Route("A", "B", edges, 11));
         System.out.println("Пройдено проверок: " + passed);
     }
 

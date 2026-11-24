@@ -42,6 +42,11 @@ public final class MallMap {
                         && !source.floorId().equals(target.floorId()))) {
                 throw new IllegalArgumentException("Некорректный проход " + passage);
             }
+            if (source.floorId().equals(target.floorId())
+                    && source.x() == target.x() && source.z() == target.z()) {
+                throw new IllegalArgumentException("Совпадают координаты концов прохода "
+                        + source.id() + " → " + target.id());
+            }
             adjacency.get(source.id()).add(passage);
         }
         for (Shop shop : this.shops) {

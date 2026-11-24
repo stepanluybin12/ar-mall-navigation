@@ -7,6 +7,25 @@ public final class Router {
     public record Route(String start, String goal, List<Passage> passages, double distanceM) {
         public Route {
             passages = List.copyOf(passages);
+            if (start == null || start.isBlank() || goal == null || goal.isBlank()) {
+                throw new IllegalArgumentException("Начало и цель маршрута обязательны");
+            }
+            String current = start;
+            double length = 0;
+            for (Passage passage : passages) {
+                if (!current.equals(passage.source()) || passage.target() == null
+                        || passage.target().isBlank()) {
+                    throw new IllegalArgumentException("Несвязная последовательность проходов");
+                }
+                if (!Double.isFinite(passage.lengthM()) || passage.lengthM() <= 0) {
+                    throw new IllegalArgumentException("Некорректная длина прохода в маршруте");
+                }
+                current = passage.target();
+                length += passage.lengthM();
+            }
+            if (!goal.equals(current) || !Double.isFinite(distanceM) || distanceM != length) {
+                throw new IllegalArgumentException("Цель или длина не соответствует цепочке проходов");
+            }
         }
 
         public List<String> nodes() {
