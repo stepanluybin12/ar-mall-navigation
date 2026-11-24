@@ -1,0 +1,13 @@
+Поиск: [Shop[id=S1, name=Книги, category=Книги, nodeId=G, active=true]]
+Обычный режим: A → B → C → F → G (28.0 м)
+Move[to=B, lengthM=10.0, yawDeg=90.0]
+Move[to=C, lengthM=8.0, yawDeg=90.0]
+ChangeFloor[to=F, targetFloor=F2, kind=STAIRS]
+Move[to=G, lengthM=6.0, yawDeg=90.0]
+Arrived[nodeId=G]
+Без лестниц: A → B → E → F → G (32.0 м)
+Move[to=B, lengthM=10.0, yawDeg=90.0]
+ChangeFloor[to=E, targetFloor=F2, kind=LIFT]
+Move[to=F, lengthM=8.0, yawDeg=90.0]
+Move[to=G, lengthM=6.0, yawDeg=90.0]
+Arrived[nodeId=G]
