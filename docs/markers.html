@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Метки для печати — Галерея</title>
+  <script defer src="data.js"></script>
+  <script defer src="markers.js"></script>
+  <style>
+    :root { font: 16px system-ui, sans-serif; color: #172730; background: #e9f4f0; }
+    body { margin: 0; }
+    header, main { max-width: 760px; margin: auto; padding: 18px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    a { color: #00618a; }
+    h1 { margin-top: 0; letter-spacing: -.03em; }
+    p { line-height: 1.5; }
+    button { font: inherit; background: #123737; color: white; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+    article { break-inside: avoid; padding: 16px; margin: 0 auto 15px; background: white; border-radius: 12px; }
+    h2 { font-size: 1.2rem; }
+    canvas { width: min(100%, 180mm); height: auto; display: block; margin: auto; image-rendering: pixelated; }
+    @page { size: A4; margin: 9mm; }
+    @media print {
+      :root { background: white; color: black; font-size: 11pt; }
+      header, .instructions { display: none; }
+      main, article { max-width: none; padding: 0; margin: 0; }
+      article { break-after: page; }
+      article:last-child { break-after: auto; }
+      canvas { width: 180mm; height: 180mm; }
+    }
+  </style>
+</head>
+<body>
+  <header><a href="index.html">Вернуться к карте</a><button type="button" id="print">Печать</button></header>
+  <main>
+    <div class="instructions">
+      <h1>Метки для печати</h1>
+      <p>Печатайте на A4 в масштабе 100 %. Сторона чёрного квадрата должна быть 18 см. Оставьте светлое поле вокруг рамки и установите лист вертикально. Для первого запуска достаточно метки A1.</p>
+    </div>
+    <div id="marker-list"></div>
+  </main>
+</body>
+</html>
