@@ -1,36 +1,21 @@
 (() => {
   const {floors, nodes, links, places, markers, size} = Mall;
-  const {search, shortestRoute, describe} = Routing;
   const byId = id => document.getElementById(id);
-  const map = byId('map');
-  const paint = map.getContext('2d');
-  const start = byId('start-point');
-  const query = byId('query');
-  const results = byId('results');
-  const accessible = byId('accessible');
-  const advance = byId('advance');
-  const video = byId('video');
-  const overlay = byId('camera-overlay');
-  const ink = overlay.getContext('2d');
-  const frame = document.createElement('canvas');
-  const pixels = frame.getContext('2d', {willReadFrequently: true});
-  const state = {position: 'entrance', goal: null, route: null, floor: 1, mode: 'map'};
-  let demo = false;
-  let stream = null, generation = 0, animation = 0, candidate = null, hits = 0;
-  let previousDetection = 0, previousFrame = 0, filtered = null, currentMarker = null;
-
-  const create = (tag, content, className) => {
-    const element = document.createElement(tag);
-    if (content) element.textContent = content;
-    if (className) element.className = className;
-    return element;
-  };
-  Object.values(nodes).forEach(node => {
-    const option = create('option', node.name + ' · этаж ' + node.floor);
-    option.value = node.id;
-    start.append(option);
-  });
-
+  const state = {goal:null, position:null, route:null, floor:1, plan:false};
+  const map = byId('map'), paint = map.getContext('2d');
+  const video = byId('video'), overlay = byId('camera-overlay'), ink = overlay.getContext('2d');
+  const frame = document.createElement('canvas'), pixels = frame.getContext('2d', {willReadFrequently:true});
+  const nav = byId('navigation');
+  let stream, generation=0, raf=0, lastFrame=0, lastSeen=0, candidate=null, hits=0, anchor=null;
+  let tilt=null;
+  function orientation(event) {
+    if (Number.isFinite(event.beta) && Number.isFinite(event.gamma)) {
+      tilt={beta:event.beta,gamma:event.gamma,time:performance.now()};
+    }
+  }
+  function label(id, value) {
+    if (byId(id).textContent !== value) byId(id).textContent=value;
+  }
   function mapLabel(text, x, z, size, color, weight = 600, maxWidth) {
     paint.font = weight + ' ' + size + 'px system-ui, sans-serif';
     paint.fillStyle = color;
@@ -94,12 +79,12 @@
         mapLabel(label, lx, z, 0.96, '#59400e', 750);
       }
     }
-    markers.forEach(marker => point(marker.node, '#dea640', 0.60, marker.id, true));
+    
     if (state.goal) point(state.goal, '#008a72', 0.86);
-    point(state.position, '#1767be', 0.94);
+    if (state.position) point(state.position, '#1767be', 0.94);
     paint.textAlign = 'left';
     mapLabel(floors[state.floor].name, 3.2, 33.25, 2.2, '#1b3c44', 760);
-    mapLabel('Учебный план помещений', 3.2, 36.0, 1.15, '#4a6368', 570);
+    mapLabel('План помещений', 3.2, 36.0, 1.15, '#4a6368', 570);
     paint.textAlign = 'center';
     paint.strokeStyle = '#395c62';
     paint.lineWidth = 0.12;
@@ -107,355 +92,167 @@
     paint.moveTo(57, 33.7); paint.lineTo(57, 34.7);
     paint.moveTo(67, 33.7); paint.lineTo(67, 34.7); paint.stroke();
     mapLabel('10 м', 62, 36.0, 1.10, '#395c62');
-    const onThisFloor = nodes[state.position].floor === state.floor;
+    const onThisFloor = nodes[state.position]?.floor === state.floor;
     map.setAttribute('aria-label', floors[state.floor].name + (onThisFloor ? '. Текущая точка: ' + nodes[state.position].name : ''));
   }
 
   function renderResults() {
-    results.replaceChildren();
-    const found = search(places, query.value);
-    if (!found.length) results.append(create('p', 'Места не найдены.'));
-    for (const place of found) {
-      const button = create('button');
-      button.type = 'button';
-      button.dataset.place = place.id;
-      button.setAttribute('aria-pressed', String(place.id === state.goal));
-      button.append(create('span', place.name), create('small', place.category + ' · ' + place.floor));
-      results.append(button);
+    const list=byId('results');
+    list.replaceChildren();
+    for (const p of Routing.search(places,byId('query').value)) {
+      const row=document.createElement('button');
+      row.dataset.place=p.id;
+      const name=document.createElement('strong'), category=document.createElement('small');
+      name.textContent=p.name; category.textContent=p.category;
+      const text=document.createElement('span');text.append(name,category);
+      const floor=document.createElement('span');floor.className='place-floor';floor.textContent=p.floor+' этаж';
+      const arrow=document.createElement('span');arrow.className='place-arrow';arrow.textContent='›';arrow.ariaHidden='true';
+      row.append(text,floor,arrow);list.append(row);
     }
+    if (!list.childElementCount) list.textContent='Места не найдены';
   }
-
-  const nav = byId('navigation');
-  const expand = byId('expand');
-  const mapStage = map.parentElement;
-  byId('map-zoom').addEventListener('click', event => {
-    const zoomed = mapStage.classList.toggle('zoomed');
-    event.currentTarget.textContent = zoomed ? 'Весь план' : 'Увеличить план';
-    event.currentTarget.setAttribute('aria-pressed', String(zoomed));
-    const point = nodes[state.position];
-    mapStage.scrollLeft = zoomed ? map.offsetWidth * point.x / 72 - mapStage.clientWidth / 2 : 0;
-  });
-  byId('view-route').addEventListener('click', () => nav.scrollIntoView({block:'start'}));
-  const nativeElement = () => document.fullscreenElement || document.webkitFullscreenElement;
-  function expanded(on, fallback = false) {
-    nav.classList.toggle('expanded', on);
-    document.body.classList.toggle('expanded', on);
-    expand.textContent = on ? 'Свернуть' : 'На весь экран';
-    expand.setAttribute('aria-pressed', String(on));
-    byId('focus-tip').hidden = !on || !fallback;
-    byId('focus-tip').textContent = 'Карта и камера занимают всё окно. На iPhone для запуска без панелей Safari добавьте сайт на экран «Домой».';
-  }
-  async function toggleScreen() {
-    if (nativeElement()) {
-      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      expanded(false);
-    } else if (nav.classList.contains('expanded')) {
-      expanded(false);
-    } else {
-      expanded(true);
-      try {
-        await (nav.requestFullscreen || nav.webkitRequestFullscreen).call(nav);
-      } catch {
-        expanded(true, true);
-      }
-    }
-  }
-  expand.addEventListener('click', toggleScreen);
-  for (const event of ['fullscreenchange', 'webkitfullscreenchange']) {
-    document.addEventListener(event, () => expanded(Boolean(nativeElement())));
-  }
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !nativeElement()) expanded(false);
-  });
-
-  async function showPlanner() {
-    if (nav.classList.contains('expanded')) await toggleScreen();
-    byId('planner-title').scrollIntoView({block:'start'});
-    byId('planner-title').focus({preventScroll:true});
-  }
-  byId('choose-place').addEventListener('click', showPlanner);
-
-  function renderJourney() {
-    const {position, goal, route} = state;
-    const ar = state.mode === 'ar';
-    byId('journey').hidden = !goal && !ar;
-    const next = byId('journey-next');
-    next.hidden = ar && Boolean(goal);
-    if (!goal) {
-      byId('journey-mode').textContent = 'Камера определяет ваше место на плане';
-      byId('journey-title').textContent = 'Куда идём?';
-      byId('journey-body').textContent = 'Выберите цель, чтобы получить направление после сканирования.';
-      next.textContent = 'Выбрать место';
-      return;
-    }
-    const here = markers.find(m => m.node === position);
-    const place = nodes[position].name + (here ? ' · ' + here.id : '');
-    byId('journey-mode').textContent = (demo ? 'Демо без камеры' : 'Маршрут') + ' · ' + nodes[goal].name;
-    byId('journey-title').textContent = route?.legs.length ? place + ' → ' + route.metres + ' м до цели' : place;
-    const upcoming = route?.path.slice(1).map(id => markers.find(m => m.node === id)).find(Boolean);
-    let detail = route ? describe(nodes, route.legs[0], goal) : 'Доступный путь не найден.';
-    if (upcoming) detail += '. Следующая метка ' + upcoming.id + ' — ' + nodes[upcoming.node].name + '.';
-    byId('journey-body').textContent = detail;
-    next.textContent = !route?.legs.length ? 'Выбрать другое место' : demo ? 'Пройти этот участок' : 'Я прошёл этот участок';
-  }
-  byId('try-demo').addEventListener('click', () => {
-    setMode('map');
-    demo = true;
-    state.position = 'entrance';
-    state.goal = 'cafe';
-    query.value = '';
-    renderResults();
-    recalculate(true);
-    nav.scrollIntoView({block:'start'});
-  });
-  byId('journey-next').addEventListener('click', () => {
-    if (!state.route?.legs.length) return showPlanner();
-    advance.click();
-  });
-
-  function renderRoute() {
-    renderJourney();
-    const {goal, route} = state;
-    const info = byId('route-info');
-    byId('actions').hidden = !goal;
-    byId('steps-box').hidden = !route?.legs.length;
-    advance.disabled = !route?.legs.length || state.mode === 'ar';
-    byId('steps').replaceChildren();
-    info.replaceChildren();
-    if (!goal) {
-      info.append(create('p', 'Выберите место из каталога, чтобы построить маршрут.'));
-      return;
-    }
-    info.append(create('strong', nodes[goal].name + ' · этаж ' + nodes[goal].floor));
-    if (!route) {
-      info.append(create('p', 'Из текущей точки нет доступного пути.'));
-      return;
-    }
-    const transition = route.legs.find(leg => leg.kind !== 'walk');
-    const note = transition ? ' · ' + (transition.kind === 'lift' ? 'лифт' : 'лестница') : '';
-    if (route.legs.length) info.append(create('p', Math.round(route.metres) + ' м пешком' + note));
-    info.append(create('p', describe(nodes, route.legs[0], goal), 'current-step'));
-    route.legs.forEach(leg => byId('steps').append(create('li', describe(nodes, leg, goal))));
-  }
-
-  function setFloor(floor) {
-    state.floor = floor;
-    document.querySelectorAll('[data-floor]').forEach(button => {
-      button.setAttribute('aria-pressed', String(Number(button.dataset.floor) === floor));
-    });
+  function showPlan() {
     paintMap();
+    for (const b of byId('floors').children) b.setAttribute('aria-pressed',String(+b.dataset.floor===state.floor));
+    byId('steps').replaceChildren();
+    for (const leg of state.route?.legs || []) {
+      const li=document.createElement('li');li.textContent=Routing.describe(nodes,leg,state.goal);
+      byId('steps').append(li);
+    }
   }
-
-  function recalculate(followPosition = false) {
-    start.value = state.position;
-    state.route = state.goal ? shortestRoute(nodes, links, state.position, state.goal, accessible.checked) : null;
-    if (followPosition) setFloor(nodes[state.position].floor);
-    else paintMap();
-    renderRoute();
+  function status(title,detail) { label('instruction',title);label('detail',detail); }
+  function describePosition() {
+    if (!state.position) return 'Для определения старта наведите камеру на ближайшую напольную метку.';
+    return nodes[state.position].name+' · этаж '+nodes[state.position].floor+' · от этой точки '+state.route.metres+' м пешком.';
   }
-
-  function setMode(mode) {
-    if (mode === 'map' && state.mode !== 'map') stopCamera();
-    state.mode = mode;
-    if (mode === 'ar') demo = false;
-    byId('map-pane').hidden = mode !== 'map';
-    byId('floors').hidden = mode !== 'map';
-    byId('ar-pane').hidden = mode !== 'ar';
-    byId('map-tab').setAttribute('aria-pressed', String(mode === 'map'));
-    byId('ar-tab').setAttribute('aria-pressed', String(mode === 'ar'));
-    renderRoute();
+  function stop() {
+    generation++; cancelAnimationFrame(raf);
+    removeEventListener('deviceorientation',orientation);tilt=null;
+    stream?.getTracks().forEach(t=>t.stop()); stream=null;video.srcObject=null;
+    anchor=candidate=null; hits=lastSeen=lastFrame=0;
+    ink.clearRect(0,0,overlay.width,overlay.height);
+    byId('standby').hidden=false;
   }
-
-  function cameraStatus(text) {
-    const status = byId('camera-status');
-    if (status.textContent !== text) status.textContent = text;
+  async function start() {
+    stop();
+    const token=generation;
+    addEventListener('deviceorientation',orientation);
+    if (typeof window.DeviceOrientationEvent?.requestPermission==='function') {
+      window.DeviceOrientationEvent.requestPermission().catch(()=>{});
+    }
+    byId('standby').hidden=true;
+    status('Включение камеры','Разрешите доступ к задней камере.');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw Error('unavailable');
+      const captured=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+      if (token!==generation) { captured.getTracks().forEach(t=>t.stop());return; }
+      stream=captured;video.srcObject=captured;
+      captured.getVideoTracks()[0].addEventListener('ended',()=>{
+        if (token===generation) {stop();status('Камера отключилась','Включите её повторно или откройте план.');}
+      });
+      await video.play();
+      if (token!==generation) return;
+      status('Наведите камеру на пол','Держите напольную метку целиком в кадре вместе с частью прохода.');
+      raf=requestAnimationFrame(track);
+    } catch (e) {
+      if (token!==generation) return;
+      stop();status(e.name==='NotAllowedError'?'Доступ к камере закрыт':'Камера недоступна','Проверьте разрешение на камеру в браузере или откройте план.');
+    }
   }
-
-  function clearOverlay() {
-    ink.clearRect(0, 0, overlay.width, overlay.height);
-    byId('camera-hud').hidden = true;
-    byId('scan-target').hidden = !stream;
+  function locate(marker) {
+    if (state.position === marker.node) return;
+    state.position=marker.node;state.floor=nodes[marker.node].floor;
+    state.route=Routing.shortestRoute(nodes,links,state.position,state.goal,byId('accessible').checked);
   }
-
-  function stopCamera(message = 'Камера выключена.') {
-    generation++;
-    cancelAnimationFrame(animation);
-    stream?.getTracks().forEach(track => track.stop());
-    stream = null;
-    video.srcObject = null;
-    candidate = filtered = currentMarker = null;
-    hits = previousDetection = previousFrame = 0;
-    byId('camera-standby').hidden = false;
-    byId('start-camera').disabled = false;
-    byId('stop-camera').hidden = true;
-    byId('camera-stage').classList.remove('active');
-    clearOverlay();
-    cameraStatus(message);
-  }
-
-  async function startCamera() {
-    if (!isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      cameraStatus('Для камеры нужен HTTPS или localhost. Карта доступна.');
+  function track(time) {
+    if (!stream) return;
+    raf=requestAnimationFrame(track);
+    if (time-lastFrame<75 || video.readyState<2) return;
+    lastFrame=time;
+    const scale=480/Math.max(video.videoWidth,video.videoHeight);
+    const w=Math.round(scale*video.videoWidth), h=Math.round(scale*video.videoHeight);
+    if (w!==frame.width || h!==frame.height) {
+      frame.width=overlay.width=w;frame.height=overlay.height=h;
+      anchor=candidate=null; hits=0;
+    }
+    pixels.drawImage(video,0,0,w,h);
+    const image=pixels.getImageData(0,0,w,h), hit=Tracker.detect(image,markers);
+    ink.clearRect(0,0,w,h);
+    if (hit) {
+      hits=candidate===hit.marker.id?hits+1:1;candidate=hit.marker.id;
+      if (hits<3 && anchor?.id!==candidate) {anchor=null;status('Уточняем положение','Удерживайте телефон над меткой.');return;}
+      const transform=Tracker.homography(hit.corners);
+      if (!transform) {anchor=null;return;}
+      if (tilt && time-tilt.time<2000 && !FloorAR.horizontal(transform,w,h,tilt.beta,tilt.gamma,
+        window.screen.orientation?.angle ?? window.orientation ?? 0)) {
+        anchor=null;hits=0;status('Нужна метка на полу','Расположите метку горизонтально и захватите часть прохода.');return;
+      }
+      locate(hit.marker);lastSeen=time;
+      anchor={id:candidate,corners:hit.corners,h:transform,features:FloorAR.patches(image,transform)};
+    } else {
+      candidate=null;hits=0;
+      const moved=anchor && time-lastSeen<1250 && FloorAR.trackPatches(anchor.features,image,anchor.corners);
+      if (moved?.h) anchor={id:anchor.id,...moved,features:FloorAR.patches(image,moved.h)};
+      else anchor=null;
+    }
+    if (!anchor) {
+      if (state.route && !state.route.legs.length) status('Вы на месте',nodes[state.goal].name);
+      else if (state.route?.legs.length) {
+        const leg=state.route.legs[0];
+        status(Routing.describe(nodes,leg,state.goal),'Последняя привязка — '+nodes[state.position].name+'. Для обновления считайте метку у следующей точки.');
+      } else status('Наведите камеру на пол',describePosition());
       return;
     }
-    const token = ++generation;
-    byId('start-camera').disabled = true;
-    cameraStatus('Ожидание доступа к камере…');
-    try {
-      const captured = await navigator.mediaDevices.getUserMedia({
-        audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}
-      });
-      if (token !== generation) {
-        captured.getTracks().forEach(track => track.stop());
-        return;
-      }
-      stream = captured;
-      for (const track of stream.getVideoTracks()) {
-        track.addEventListener('ended', () => {
-          if (token === generation) stopCamera('Камера отключилась. Включите её повторно или откройте карту.');
-        });
-      }
-      video.srcObject = stream;
-      await video.play();
-      if (token !== generation) return;
-      byId('camera-stage').classList.add('active');
-      byId('camera-standby').hidden = true;
-      byId('stop-camera').hidden = false;
-      byId('scan-target').hidden = false;
-      cameraStatus('Поместите квадрат таблички целиком в кадр.');
-      animation = requestAnimationFrame(trackFrame);
-    } catch (error) {
-      if (token !== generation) return;
-      const message = error.name === 'NotAllowedError' ? 'Доступ к камере отклонён. Проверьте разрешения браузера.' :
-        'Камера недоступна. Вы можете продолжить по карте.';
-      stopCamera(message);
+    const leg=state.route?.legs[0];
+    if (!leg) {status(state.route?'Вы на месте':'Нет доступного пути',nodes[state.goal].name);return;}
+    if (leg.kind!=='walk') {status(Routing.describe(nodes,leg,state.goal),'После перехода считайте метку на площадке другого этажа.');return;}
+    const shapes=FloorAR.arrows(anchor.h,nodes[state.position],state.route.legs,nodes,size,w,h);
+    const scaleToScreen=Math.max(overlay.clientWidth/w,overlay.clientHeight/h);
+    const cropX=(w-overlay.clientWidth/scaleToScreen)/2, cropY=(h-overlay.clientHeight/scaleToScreen)/2;
+    const visible=shapes.filter(poly=>poly.every(([x,y])=>x>=cropX && x<=w-cropX && y>=cropY && y<=h-cropY));
+    for (const polygon of visible) {
+      ink.beginPath();polygon.forEach(([x,y],i)=>i?ink.lineTo(x,y):ink.moveTo(x,y));ink.closePath();
+      ink.lineJoin='round';ink.strokeStyle='#143d38';ink.lineWidth=3.5;ink.stroke();
+      ink.fillStyle='#76ffb0';ink.fill();ink.strokeStyle='#ffffff';ink.lineWidth=1;ink.stroke();
     }
+    status(visible.length?'Дальше — '+nodes[leg.to].name:'Захватите больше пола',visible.length?
+      nodes[state.position].name+' · '+Math.round(leg.weight)+' м до следующей точки.':'Отведите телефон чуть дальше, сохраняя метку в кадре.');
   }
-
-  function paintOverlay(detection, estimate) {
-    const {width, height} = overlay;
-    ink.clearRect(0, 0, width, height);
-    ink.strokeStyle = '#70f5d3';
-    ink.lineWidth = 2.8;
-    ink.lineJoin = 'round';
-    ink.beginPath();
-    detection.corners.forEach(([x, y], i) => i ? ink.lineTo(x, y) : ink.moveTo(x, y));
-    ink.closePath();
-    ink.stroke();
-    const hud = byId('camera-hud');
-    hud.hidden = false;
-    byId('scan-target').hidden = true;
-    const markerText = 'Метка ' + detection.marker.id + ' · ' + nodes[state.position].name + ' · этаж ' + nodes[state.position].floor;
-    byId('camera-marker').textContent = markerText;
-    const leg = state.route?.legs[0];
-    const icon = byId('turn-icon');
-    icon.style.transform = '';
-    icon.textContent = '✓';
-    let instruction = state.goal ? 'Вы на месте' : 'Место определено';
-    if (state.goal && !state.route) instruction = 'Нет доступного пути';
-    if (leg?.kind === 'walk') {
-      const turn = Routing.turnTo(estimate, nodes[leg.to]);
-      icon.textContent = '↑';
-      icon.style.transform = 'rotate(' + turn.angle + 'rad)';
-      instruction = turn.label;
-    } else if (leg) {
-      icon.textContent = '↕';
-      instruction = describe(nodes, leg, state.goal);
-    }
-    byId('camera-direction').textContent = instruction;
-    byId('camera-leg').textContent = leg?.kind === 'walk' ? nodes[leg.to].name + ' · ' + Math.round(leg.weight) + ' м' :
-      state.goal ? nodes[state.goal].name : 'Выберите место, чтобы построить маршрут.';
-
+  function mode(plan) {
+    state.plan=plan;byId('plan').hidden=!plan;byId('stage').hidden=plan;
+    label('switch',plan?'Открыть камеру':'Показать план');
+    if (plan) {stop();showPlan();status(state.position?'Маршрут от последней метки':'План этажей',describePosition());}
+    else start();
   }
-
-  function trackFrame(time) {
-    if (!stream) return;
-    animation = requestAnimationFrame(trackFrame);
-    if (time - previousFrame < 85 || video.readyState < 2) return;
-    previousFrame = time;
-    const scale = 480 / Math.max(video.videoWidth, video.videoHeight);
-    const width = Math.max(1, Math.round(video.videoWidth * scale));
-    const height = Math.max(1, Math.round(video.videoHeight * scale));
-    if (width !== frame.width || height !== frame.height) {
-      frame.width = overlay.width = width;
-      frame.height = overlay.height = height;
-    }
-    pixels.drawImage(video, 0, 0, width, height);
-    const hit = Tracker.detect(pixels.getImageData(0, 0, width, height), markers);
-    const pose = hit && Tracker.pose(hit.corners, width, height, size);
-    const stable = pose && Math.hypot(pose.forwardX, pose.forwardZ) > 0.22;
-    if (stable) {
-      hits = candidate === hit.marker.id ? hits + 1 : 1;
-      candidate = hit.marker.id;
-      if (hits >= 3) {
-        const estimate = Tracker.onPlan(pose, hit.marker, nodes[hit.marker.node]);
-        if (currentMarker !== candidate) {
-          currentMarker = candidate;
-          filtered = estimate;
-          state.position = hit.marker.node;
-          recalculate(true);
-        } else {
-          const delta = estimate.heading - filtered.heading;
-          filtered = {
-            x: filtered.x + (estimate.x - filtered.x) * 0.35,
-            z: filtered.z + (estimate.z - filtered.z) * 0.35,
-            heading: filtered.heading + Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.35
-          };
-        }
-        previousDetection = time;
-        cameraStatus('Метка распознана.');
-        paintOverlay(hit, filtered);
-        return;
-      }
-    } else {
-      candidate = null;
-      hits = 0;
-    }
-    if (!previousDetection || time - previousDetection > 550) {
-      clearOverlay();
-      filtered = currentMarker = null;
-      cameraStatus(previousDetection ? 'Метка вне кадра. Последняя точка — ' + nodes[state.position].name + '. Для движения дальше откройте карту.' : 'Поместите квадрат таблички целиком в кадр.');
-    }
+  byId('results').onclick=e=>{
+    const row=e.target.closest('[data-place]');if(!row)return;
+    state.goal=row.dataset.place;state.position=state.route=null;state.floor=nodes[state.goal].floor;
+    label('destination',nodes[state.goal].name+' · '+state.floor+' этаж');
+    byId('catalog').hidden=true;nav.hidden=false;mode(false);
+  };
+  byId('query').oninput=renderResults;byId('retry').onclick=start;
+  byId('switch').onclick=()=>mode(!state.plan);
+  byId('floors').onclick=e=>{if(e.target.dataset.floor){state.floor=+e.target.dataset.floor;showPlan();}};
+  const nativeScreen=()=>document.fullscreenElement||document.webkitFullscreenElement;
+  function screen(on) {label('expand',on?'Свернуть':'На весь экран');byId('expand').setAttribute('aria-pressed',String(on));nav.classList.toggle('expanded',on);}
+  async function exitScreen() {
+    if(nativeScreen()) await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    screen(false);
   }
-
-  byId('map-tab').addEventListener('click', () => setMode('map'));
-  byId('ar-tab').addEventListener('click', () => setMode('ar'));
-  byId('floors').addEventListener('click', event => {
-    if (event.target.dataset.floor) setFloor(Number(event.target.dataset.floor));
+  byId('expand').onclick=async()=>{
+    if(nav.classList.contains('expanded'))return exitScreen();
+    screen(true);
+    try {await (nav.requestFullscreen||nav.webkitRequestFullscreen).call(nav);}
+    catch {nav.scrollIntoView();}
+  };
+  for(const name of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(name,()=>screen(Boolean(nativeScreen())));
+  byId('back').onclick=async()=>{
+    stop();await exitScreen();nav.hidden=true;byId('catalog').hidden=false;
+    byId('query').focus({preventScroll:true});
+  };
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden && !nav.hidden && !state.plan){stop();status('Камера остановлена','Для продолжения включите камеру.');}
   });
-  start.addEventListener('change', () => {
-    demo = false;
-    state.position = start.value;
-    currentMarker = null;
-    recalculate(true);
-  });
-  query.addEventListener('input', renderResults);
-  results.addEventListener('click', event => {
-    const chosen = event.target.closest('[data-place]');
-    if (!chosen) return;
-    demo = false;
-    state.goal = chosen.dataset.place;
-    for (const button of results.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button === chosen));
-    recalculate(true);
-  });
-  accessible.addEventListener('change', () => recalculate());
-  advance.addEventListener('click', () => {
-    const next = state.route?.legs[0]?.to;
-    if (!next) return;
-    state.position = next;
-    recalculate(true);
-  });
-  byId('reset').addEventListener('click', () => {
-    demo = false;
-    state.goal = null;
-    byId('steps-box').open = false;
-    query.value = '';
-    renderResults();
-    recalculate(true);
-  });
-  byId('start-camera').addEventListener('click', startCamera);
-  byId('stop-camera').addEventListener('click', () => stopCamera());
-  addEventListener('pagehide', () => stopCamera());
+  addEventListener('pagehide',stop);
   renderResults();
-  recalculate(true);
 })();

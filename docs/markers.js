@@ -21,7 +21,7 @@
       if (marker.code[index] === '0') context.fillRect((index % 5 + 1) * 90, (Math.floor(index / 5) + 1) * 90, 90, 90);
     }
     const hint = document.createElement('p');
-    hint.textContent = 'Держите всю чёрную рамку в кадре. При печати выберите A4 и масштаб 100 % (18 × 18 см).';
+    hint.textContent = 'Верх листа ↑ к верху плана. Установка на полу в указанной точке. Чёрный квадрат 18 × 18 см.';
     item.append(title, canvas, hint);
     list.append(item);
   }

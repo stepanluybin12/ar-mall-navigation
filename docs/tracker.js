@@ -31,8 +31,7 @@
     return hull;
   }
 
-  function homography(corners) {
-    const unit = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  function homography(corners, unit = [[0, 0], [1, 0], [1, 1], [0, 1]]) {
     const equations = unit.flatMap(([u, v], i) => {
       const [x, y] = corners[i];
       return [[u, v, 1, 0, 0, 0, -u * x, -v * x, x],
@@ -166,46 +165,7 @@
     return best;
   }
 
-  const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
-  const norm = a => Math.hypot(...a);
-  const scale = (a, factor) => a.map(value => value * factor);
-  const unit = a => scale(a, 1 / norm(a));
-  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
-
-  function pose(corners, width, height, markerSize, focal = Math.max(width, height) * 0.9) {
-    const h = homography(corners);
-    if (!h) return null;
-    const column = (x, y, z) => [(x - width / 2 * z) / focal, (y - height / 2 * z) / focal, z];
-    const a = column(h[0], h[3], h[6]);
-    const b = column(h[1], h[4], h[7]);
-    const t = column(h[2], h[5], 1);
-    const mean = (norm(a) + norm(b)) / 2;
-    if (mean < 1e-6 || Math.min(norm(a), norm(b)) / Math.max(norm(a), norm(b)) < 0.45) return null;
-    const r1 = unit(a);
-    const perpendicular = b.map((value, i) => value - dot(b, r1) * r1[i]);
-    if (norm(perpendicular) < 1e-6) return null;
-    const r2 = unit(perpendicular);
-    const r3 = cross(r1, r2);
-    const translation = scale(t, markerSize / mean);
-    return {
-      x: -dot(r1, translation) - markerSize / 2,
-      z: -dot(r3, translation),
-      forwardX: r1[2],
-      forwardZ: r3[2]
-    };
-  }
-
-  function onPlan(camera, marker, node) {
-    const theta = marker.yaw * Math.PI / 180;
-    const c = Math.cos(theta), s = Math.sin(theta);
-    return {
-      x: node.x - camera.x * c + camera.z * s,
-      z: node.z + camera.x * s + camera.z * c,
-      heading: Math.atan2(-camera.forwardX * c + camera.forwardZ * s, camera.forwardX * s + camera.forwardZ * c)
-    };
-  }
-
-  const api = {detect, homography, project, rotate, pose, onPlan};
+  const api = {detect, homography, project, rotate};
   if (typeof module !== 'undefined') module.exports = api;
   else window.Tracker = api;
 })();

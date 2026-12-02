@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {nodes, places, links, markers, size} = require('../data.js');
 const {search, shortestRoute, describe} = require('../route.js');
-const {detect, homography, project, rotate, pose, onPlan} = require('../tracker.js');
+const {detect, homography, project, rotate} = require('../tracker.js');
 
 const route = (from, to, noStairs) => shortestRoute(nodes, links, from, to, noStairs);
 
@@ -69,7 +69,7 @@ function raster(code, corners = front, width = 250, height = 220) {
   }
   return {data:image, width, height};
 }
-test('Семь меток распознаются при четырёх поворотах, включая перспективу', () => {
+test('Все напольные метки распознаются при четырёх поворотах, включая перспективу', () => {
   for (const marker of markers) {
     let code = marker.code;
     for (let i = 0; i < 4; i++) {
@@ -93,24 +93,41 @@ test('Неизвестный и обрезанный коды отвергают
   const flipped = (marker.code[0] === '0' ? '1' : '0') + marker.code.slice(1);
   assert.equal(detect(raster(flipped), markers)?.errors, 1);
 });
-test('Проекция углов и положение для фронтального кадра', () => {
-  const centered = [[75,60],[175,60],[175,160],[75,160]];
-  assert.deepEqual(project(homography(centered),0.5,0.5), [125,110]);
-  const camera = pose(centered,250,220,size,200);
-  assert.ok(Math.abs(camera.x) < 1e-8);
-  assert.ok(Math.abs(camera.z + 0.36) < 1e-8);
-  const global = onPlan(camera, markers[0], nodes.entrance);
-  assert.ok(Math.abs(global.z - 23.36) < 1e-8);
-  assert.ok(Math.abs(Math.abs(global.heading) - Math.PI) < 1e-8);
+const Floor = require('../floor.js');
+test('Каждому узлу и входу в объект соответствует одна напольная метка', () => {
+  assert.deepEqual(new Set(markers.map(m=>m.node)),new Set(Object.keys(nodes)));
+  assert.equal(new Set(markers.map(m=>m.id)).size, markers.length);
 });
-test('Направления с позиции посетителя при взгляде на север и восток плана', () => {
-  const {turnTo} = require('../route.js');
-  const camera = {x: 0, z: 0, heading: Math.PI};
-  assert.equal(turnTo(camera, {x:10,z:0}).label, 'Поверните направо');
-  assert.equal(turnTo(camera, {x:-10,z:0}).label, 'Поверните налево');
-  assert.equal(turnTo(camera, {x:0,z:10}).label, 'Развернитесь');
-  const faceMarker = {x:0.1,z:-0.36,forwardX:0,forwardZ:1};
-  const fromB1 = onPlan(faceMarker, markers[1], nodes.mid1);
-  assert.ok(fromB1.z > nodes.mid1.z);
-  assert.equal(turnTo(fromB1, nodes.cafe).label, 'Поверните налево');
+test('Направление стрелки совпадает с ребром и меняется вместе с ракурсом', () => {
+  const edge=route('mid1','books').legs;
+  const h=homography([[180,150],[240,150],[260,225],[155,225]]);
+  const polygons=Floor.arrows(h,nodes.mid1,edge,nodes,size,480,320);
+  assert.ok(polygons.length);
+  assert.ok(polygons[0][0][0] < polygons[0][3][0]);
+  const rotated=homography([[240,150],[260,225],[155,225],[180,150]]);
+  const turned=Floor.arrows(rotated,nodes.mid1,edge,nodes,size,480,320);
+  assert.ok(turned.length);assert.ok(turned[0][0][1]<turned[0][3][1]);
+  assert.deepEqual(Floor.arrows(h,nodes.lift1,[{kind:'lift'}],nodes,size,480,320),[]);
+  assert.deepEqual(Floor.arrows(h,nodes.mid1,[],nodes,size,480,320),[]);
+});
+test('Короткое сопровождение пола принимает сдвиг текстуры и отклоняет пустой кадр', () => {
+  const w=240,h=200;
+  function texture(dx,dy,blank=false) {
+    const data=new Uint8ClampedArray(w*h*4);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const n=Math.sin((x-dx)*12.9898+(y-dy)*78.233)*43758.5453;
+      data[(y*w+x)*4+1]=blank?90:(n-Math.floor(n))*245;
+    }return {width:w,height:h,data};
+  }
+  const corners=[[100,80],[130,80],[130,110],[100,110]];
+  const keys=Floor.patches(texture(0,0),homography(corners));
+  assert.ok(keys.length>=6);
+  assert.deepEqual(Floor.trackPatches(keys,texture(3,-2),corners).corners[0],[103,78]);
+  assert.equal(Floor.trackPatches(keys,texture(0,0,true),corners),null);
+});
+test('При вертикальном телефоне фронтальная стена отбрасывается, при взгляде вниз пол принимается', () => {
+  const h=homography(front);
+  assert.equal(Floor.horizontal(h,250,220,90,0,0),false);
+  assert.equal(Floor.horizontal(h,250,220,0,0,0),true);
+  assert.equal(Floor.horizontal(h,250,220,0,90,90),false);
 });

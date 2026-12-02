@@ -54,17 +54,7 @@
     return 'Дойдите до точки «' + next.name + '» · ' + Math.round(leg.weight) + ' м';
   }
 
-  function turnTo(camera, target) {
-    const bearing = Math.atan2(target.x - camera.x, target.z - camera.z);
-    const delta = camera.heading - bearing;
-    const angle = Math.atan2(Math.sin(delta), Math.cos(delta));
-    const degrees = Math.abs(angle * 180 / Math.PI);
-    const label = degrees < 35 ? 'Идите прямо' : degrees > 145 ? 'Развернитесь' :
-      angle > 0 ? 'Поверните направо' : 'Поверните налево';
-    return {angle, label};
-  }
-
-  const api = {search, shortestRoute, describe, turnTo};
+  const api = {search, shortestRoute, describe};
   if (typeof module !== 'undefined') module.exports = api;
   else window.Routing = api;
 })();
