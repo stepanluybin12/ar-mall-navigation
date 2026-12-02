@@ -131,3 +131,35 @@ test('При вертикальном телефоне фронтальная с
   assert.equal(Floor.horizontal(h,250,220,0,0,0),true);
   assert.equal(Floor.horizontal(h,250,220,0,90,90),false);
 });
+test('Код в тени на ярком полу читается при наклоне и небольшом размытии', () => {
+  for (const [i,marker] of markers.entries()) {
+    const shift=i%4;
+    const image=raster(marker.code,[[93+shift,81],[132,85],[130,112],[90,109-shift]]);
+    const {width:w,height:h,data}=image;
+    const shaded=new Uint8Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const illumination=Math.min(1,0.28+Math.max(0,Math.abs(x-112)-24)*0.065);
+      shaded[y*w+x]=data[(y*w+x)*4]*illumination;
+    }
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+      const n=y*w+x;
+      const blurred=(4*shaded[n]+shaded[n-1]+shaded[n+1]+shaded[n-w]+shaded[n+w])/8;
+      data.fill(blurred,n*4,n*4+3);
+    }
+    assert.equal(detect(image,markers)?.marker.id,marker.id);
+  }
+});
+test('Сглаживание подавляет шум углов и реагирует на реальное движение камеры', () => {
+  let filtered=front;
+  let rawEnergy=0, filteredEnergy=0;
+  for(let i=0;i<32;i++){
+    const noisy=front.map(([x,y],j)=>[x+((i+j)%2?1:-1),y+(i%2?1:-1)]);
+    filtered=Floor.smoothCorners(filtered,noisy,50);
+    rawEnergy+=(noisy[0][0]-front[0][0])**2;
+    filteredEnergy+=(filtered[0][0]-front[0][0])**2;
+  }
+  assert.ok(filteredEnergy/rawEnergy<0.08);
+  const moved=front.map(([x,y])=>[x+18,y+12]);
+  const next=Floor.smoothCorners(filtered,moved,50);
+  assert.ok(Math.hypot(next[0][0]-moved[0][0],next[0][1]-moved[0][1])<2);
+});

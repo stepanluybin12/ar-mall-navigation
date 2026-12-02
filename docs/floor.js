@@ -20,7 +20,7 @@
           return project(transform, u, v);
         });
         if (polygon.some(p => !p || !p.every(Number.isFinite))) continue;
-        if (polygon.every(([x,y]) => x>=0 && x<=width && y>=0 && y<=height)) shapes.push(polygon);
+        if (polygon.some(([x,y]) => x>=0 && x<=width && y>=0 && y<=height)) shapes.push(polygon);
       }
       distance += leg.weight;
     }
@@ -83,7 +83,23 @@
     const corners=oldCorners.map(([x,y])=>[x+dx,y+dy]);
     return {corners,h:homography(corners)};
   }
-  const api = {arrows, patches, trackPatches, horizontal};
+  // Estimate translation and changes in perspective separately: a moving phone
+  // should respond quickly without amplifying one-pixel corner noise into a distant turn.
+  function smoothCorners(previous, measured, elapsed) {
+    const deltas=measured.map(([x,y],i)=>[x-previous[i][0],y-previous[i][1]]);
+    const dx=deltas.reduce((sum,p)=>sum+p[0],0)/4, dy=deltas.reduce((sum,p)=>sum+p[1],0)/4;
+    const gain=(motion,noise)=>{
+      const tau=motion<noise ? 170 : motion>noise*4 ? 12 : 65;
+      return 1-Math.exp(-Math.max(1,elapsed)/tau);
+    };
+    const translation=gain(Math.hypot(dx,dy),1.5);
+    const deformation=gain(Math.max(...deltas.map(p=>Math.hypot(p[0]-dx,p[1]-dy))),2.1);
+    return previous.map(([x,y],i)=>[
+      x+translation*dx+deformation*(deltas[i][0]-dx),
+      y+translation*dy+deformation*(deltas[i][1]-dy)
+    ]);
+  }
+  const api = {arrows, patches, trackPatches, horizontal, smoothCorners};
   if (typeof module !== 'undefined') module.exports=api;
   else window.FloorAR=api;
 })();

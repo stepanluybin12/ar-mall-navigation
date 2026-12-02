@@ -7,7 +7,8 @@
   const frame = document.createElement('canvas'), pixels = frame.getContext('2d', {willReadFrequently:true});
   const nav = byId('navigation');
   let stream, generation=0, raf=0, lastFrame=0, lastSeen=0, candidate=null, hits=0, anchor=null;
-  let tilt=null;
+  let tilt=null, candidateAt=0, supportedAt=0, rejectedPlane=0;
+  let drawn=null, drawTime=0, videoTime=-1;
   function orientation(event) {
     if (Number.isFinite(event.beta) && Number.isFinite(event.gamma)) {
       tilt={beta:event.beta,gamma:event.gamma,time:performance.now()};
@@ -129,7 +130,7 @@
     generation++; cancelAnimationFrame(raf);
     removeEventListener('deviceorientation',orientation);tilt=null;
     stream?.getTracks().forEach(t=>t.stop()); stream=null;video.srcObject=null;
-    anchor=candidate=null; hits=lastSeen=lastFrame=0;
+    anchor=candidate=drawn=null; hits=lastSeen=lastFrame=candidateAt=supportedAt=rejectedPlane=drawTime=0;videoTime=-1;
     ink.clearRect(0,0,overlay.width,overlay.height);
     byId('standby').hidden=false;
   }
@@ -167,49 +168,88 @@
   function track(time) {
     if (!stream) return;
     raf=requestAnimationFrame(track);
-    if (time-lastFrame<75 || video.readyState<2) return;
-    lastFrame=time;
-    const scale=480/Math.max(video.videoWidth,video.videoHeight);
+    if (time-lastFrame>=40 && video.readyState>=2 && video.currentTime!==videoTime) {
+      videoTime=video.currentTime;
+      const elapsed=time-lastFrame;
+      lastFrame=time;
+      observe(time,elapsed);
+    }
+    if (anchor && time-supportedAt>240 && time-lastFrame>240) {
+      clearAnchor();status('Ожидание кадра камеры',describePosition());return;
+    }
+    if (anchor) draw(time);
+  }
+
+  function clearAnchor() {
+    anchor=drawn=null;
+    ink.clearRect(0,0,overlay.width,overlay.height);
+  }
+
+  function observe(time,elapsed) {
+    const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));
     const w=Math.round(scale*video.videoWidth), h=Math.round(scale*video.videoHeight);
     if (w!==frame.width || h!==frame.height) {
       frame.width=overlay.width=w;frame.height=overlay.height=h;
-      anchor=candidate=null; hits=0;
+      clearAnchor();candidate=null; hits=0;
     }
     pixels.drawImage(video,0,0,w,h);
-    const image=pixels.getImageData(0,0,w,h), hit=Tracker.detect(image,markers);
-    ink.clearRect(0,0,w,h);
+    const image=pixels.getImageData(0,0,w,h), hit=Tracker.detect(image,markers,anchor);
     if (hit) {
-      hits=candidate===hit.marker.id?hits+1:1;candidate=hit.marker.id;
-      if (hits<3 && anchor?.id!==candidate) {anchor=null;status('Уточняем положение','Удерживайте телефон над меткой.');return;}
-      const transform=Tracker.homography(hit.corners);
-      if (!transform) {anchor=null;return;}
-      if (tilt && time-tilt.time<2000 && !FloorAR.horizontal(transform,w,h,tilt.beta,tilt.gamma,
-        window.screen.orientation?.angle ?? window.orientation ?? 0)) {
-        anchor=null;hits=0;status('Нужна метка на полу','Расположите метку горизонтально и захватите часть прохода.');return;
+      hits=candidate===hit.marker.id && time-candidateAt<320 ? hits+1 : 1;
+      candidate=hit.marker.id; candidateAt=time;
+      const same=anchor?.marker.id===candidate;
+      if (!same && hits<(hit.errors ? 3 : 2)) {
+        if (anchor && time-supportedAt<=220) return;
+        clearAnchor();status('Уточняем положение','Удерживайте телефон над меткой.');return;
       }
-      locate(hit.marker);lastSeen=time;
-      anchor={id:candidate,corners:hit.corners,h:transform,features:FloorAR.patches(image,transform)};
-    } else {
-      candidate=null;hits=0;
-      const moved=anchor && time-lastSeen<1250 && FloorAR.trackPatches(anchor.features,image,anchor.corners);
-      if (moved?.h) anchor={id:anchor.id,...moved,features:FloorAR.patches(image,moved.h)};
-      else anchor=null;
+      const corners=same ? FloorAR.smoothCorners(anchor.corners,hit.corners,elapsed) : hit.corners;
+      const transform=Tracker.homography(corners);
+      if (transform) {
+        const wall=tilt && time-tilt.time<2000 && !FloorAR.horizontal(transform,w,h,tilt.beta,tilt.gamma,
+          window.screen.orientation?.angle ?? window.orientation ?? 0);
+        if (wall) {
+          if (same && ++rejectedPlane<2 && time-supportedAt<=220) return;
+          clearAnchor();status('Нужна метка на полу','Расположите метку горизонтально и захватите часть прохода.');return;
+        }
+        rejectedPlane=0;
+        if(!same) drawn=null;
+        locate(hit.marker);lastSeen=supportedAt=time;
+        anchor={marker:hit.marker,corners,h:transform,features:FloorAR.patches(image,transform)};
+        return;
+      }
     }
-    if (!anchor) {
-      if (state.route && !state.route.legs.length) status('Вы на месте',nodes[state.goal].name);
-      else if (state.route?.legs.length) {
-        const leg=state.route.legs[0];
-        status(Routing.describe(nodes,leg,state.goal),'Последняя привязка — '+nodes[state.position].name+'. Для обновления считайте метку у следующей точки.');
-      } else status('Наведите камеру на пол',describePosition());
-      return;
+    if (anchor && time-lastSeen<1250) {
+      const moved=FloorAR.trackPatches(anchor.features,image,anchor.corners);
+      if (moved?.h) {
+        supportedAt=time;
+        anchor={marker:anchor.marker,...moved,features:FloorAR.patches(image,moved.h)};
+        return;
+      }
+      if (time-supportedAt<=220) return;
     }
+    clearAnchor();
+    if (state.route && !state.route.legs.length) status('Вы на месте',nodes[state.goal].name);
+    else if (state.route?.legs.length) {
+      const leg=state.route.legs[0];
+      status(Routing.describe(nodes,leg,state.goal),'Последняя привязка — '+nodes[state.position].name+'. Для обновления считайте метку у следующей точки.');
+    } else status('Наведите камеру на пол',describePosition());
+  }
+
+  function draw(time) {
+    const w=overlay.width, h=overlay.height;
+    const gain=1-Math.exp(-(time-drawTime)/22);
+    drawTime=time;
+    drawn=drawn ? drawn.map(([x,y],i)=>[x+(anchor.corners[i][0]-x)*gain,y+(anchor.corners[i][1]-y)*gain]) : anchor.corners;
+    const transform=Tracker.homography(drawn);
+    ink.clearRect(0,0,w,h);
+    if(!transform)return;
     const leg=state.route?.legs[0];
     if (!leg) {status(state.route?'Вы на месте':'Нет доступного пути',nodes[state.goal].name);return;}
     if (leg.kind!=='walk') {status(Routing.describe(nodes,leg,state.goal),'После перехода считайте метку на площадке другого этажа.');return;}
-    const shapes=FloorAR.arrows(anchor.h,nodes[state.position],state.route.legs,nodes,size,w,h);
+    const shapes=FloorAR.arrows(transform,nodes[state.position],state.route.legs,nodes,size,w,h);
     const scaleToScreen=Math.max(overlay.clientWidth/w,overlay.clientHeight/h);
     const cropX=(w-overlay.clientWidth/scaleToScreen)/2, cropY=(h-overlay.clientHeight/scaleToScreen)/2;
-    const visible=shapes.filter(poly=>poly.every(([x,y])=>x>=cropX && x<=w-cropX && y>=cropY && y<=h-cropY));
+    const visible=shapes.filter(poly=>poly.some(([x,y])=>x>=cropX && x<=w-cropX && y>=cropY && y<=h-cropY));
     for (const polygon of visible) {
       ink.beginPath();polygon.forEach(([x,y],i)=>i?ink.lineTo(x,y):ink.moveTo(x,y));ink.closePath();
       ink.lineJoin='round';ink.strokeStyle='#143d38';ink.lineWidth=3.5;ink.stroke();
