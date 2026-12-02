@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Метки для печати — Галерея</title>
+  <title>Таблички для камеры — Галерея</title>
   <script defer src="data.js"></script>
   <script defer src="markers.js"></script>
   <style>
@@ -27,15 +27,26 @@
       article:last-child { break-after: auto; }
       canvas { width: 180mm; height: 180mm; }
     }
+    .picker { display:flex; flex-wrap:wrap; align-items:center; gap:9px; font-weight:650; margin:0 0 16px; }
+    select { font:inherit; max-width:100%; padding:10px; }
+    article:not(.selected) { display:none; }
+    article canvas { width:min(100%,55vh,530px); }
+    article h2, article p { text-align:center; }
+    @media print {
+      .picker { display:none; }
+      article:not(.selected) { display:block; }
+      article canvas { width:180mm; }
+    }
   </style>
 </head>
 <body>
   <header><a href="index.html">Вернуться к карте</a><button type="button" id="print">Печать</button></header>
   <main>
     <div class="instructions">
-      <h1>Метки для печати</h1>
-      <p>Печатайте на A4 в масштабе 100 %. Сторона чёрного квадрата должна быть 18 см. Оставьте светлое поле вокруг рамки и установите лист вертикально. Для первого запуска достаточно метки A1.</p>
+      <h1>Таблички для камеры</h1>
+      <p>Откройте эту страницу на компьютере, а навигатор — на телефоне. Выберите кафе «Зелёный лист». Покажите камере сначала главный вход (A1), затем центральную галерею (B1). До кафе останется 4 м.</p>
     </div>
+    <label class="picker">Показать на экране <select id="pick"></select></label>
     <div id="marker-list"></div>
   </main>
 </body>

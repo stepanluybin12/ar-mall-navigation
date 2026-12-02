@@ -199,9 +199,9 @@
     const theta = marker.yaw * Math.PI / 180;
     const c = Math.cos(theta), s = Math.sin(theta);
     return {
-      x: node.x + camera.x * c + camera.z * s,
-      z: node.z - camera.x * s + camera.z * c,
-      heading: Math.atan2(camera.forwardX * c + camera.forwardZ * s, -camera.forwardX * s + camera.forwardZ * c)
+      x: node.x - camera.x * c + camera.z * s,
+      z: node.z + camera.x * s + camera.z * c,
+      heading: Math.atan2(-camera.forwardX * c + camera.forwardZ * s, camera.forwardX * s + camera.forwardZ * c)
     };
   }
 

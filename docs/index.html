@@ -2,7 +2,9 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#111a24">
   <meta name="description" content="Маршруты по двухэтажному торговому центру и подсказки на камере.">
   <title>Галерея — AR-навигатор</title>
@@ -16,49 +18,53 @@
   <header class="top">
     <div class="top-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true">⌖</span><strong>Галерея</strong><span>AR-навигатор</span></div>
-      <a href="markers.html">Метки для печати</a>
+      <a href="markers.html">Открыть метки</a>
     </div>
   </header>
   <main>
     <div class="intro">
-      <div><p class="eyebrow">ДЕМОНСТРАЦИОННЫЙ ТОРГОВЫЙ ЦЕНТР</p><h1>План и маршрут</h1></div>
-      <p class="intro-note">Найдите магазин и проложите путь.<br>Для подсказок на камере используйте метки.</p>
+      <div><p class="eyebrow">УЧЕБНЫЙ ТОРГОВЫЙ ЦЕНТР</p><h1>Навигатор по этажам</h1></div>
+      <p class="intro-note">Выберите место на карте или попробуйте короткий маршрут от входа до кафе.</p>
     </div>
+    <div class="quick"><button class="primary" id="try-demo">Попробовать без камеры</button><button class="secondary" id="choose-place">Выбрать место</button></div>
     <div class="workspace">
-      <section class="view panel" aria-label="Карта и камера">
+      <section class="view panel" id="navigation" aria-label="Карта и камера">
         <div class="view-bar">
           <div class="seg" aria-label="Способ отображения">
             <button type="button" id="map-tab" aria-pressed="true">Карта</button>
             <button type="button" id="ar-tab" aria-pressed="false">AR-камера</button>
           </div>
+          <button class="secondary expand" id="expand" type="button" aria-pressed="false">На весь экран</button>
           <div class="seg floors" id="floors" aria-label="Этаж на карте">
             <button type="button" data-floor="1" aria-pressed="true">Этаж 1</button>
             <button type="button" data-floor="2" aria-pressed="false">Этаж 2</button>
           </div>
         </div>
+        <div class="journey" id="journey" aria-live="polite" hidden><div><small id="journey-mode"></small><strong id="journey-title"></strong><p id="journey-body"></p></div><button class="primary" id="journey-next"></button></div>
         <div id="map-pane">
           <div class="map-stage"><canvas id="map" width="1440" height="780" role="img" aria-label="Схема первого этажа"></canvas></div>
-          <div class="legend"><span><i class="here-dot"></i>Вы здесь</span><span><i class="route-line"></i>Маршрут</span><span><i class="marker-dot"></i>AR-метка</span></div>
+          <div class="legend"><button type="button" class="secondary zoom" id="map-zoom" aria-pressed="false">Увеличить план</button><span><i class="here-dot"></i>Вы здесь</span><span><i class="route-line"></i>Маршрут</span><span><i class="marker-dot"></i>AR-метка</span></div>
         </div>
         <div id="ar-pane" hidden>
           <div class="camera-stage" id="camera-stage">
             <video id="video" playsinline muted></video>
             <canvas id="camera-overlay" aria-hidden="true"></canvas>
             <div class="camera-standby" id="camera-standby">
-              <strong>Подсказки на камере</strong>
-              <p>Наведите камеру на распечатанную метку. Убедитесь, что её чёрная рамка целиком видна.</p>
-              <button type="button" class="primary" id="start-camera">Включить камеру</button>
+              <strong>Узнать, где я</strong>
+              <p>A1 — табличка у главного входа. Для проверки дома откройте её на компьютере и наведите телефон на весь квадрат.</p>
+              <a class="example-link" href="markers.html#A1" target="_blank" rel="noopener">Посмотреть табличку A1 ↗</a><button type="button" class="primary" id="start-camera">Включить камеру</button>
             </div>
-            <div class="camera-hud" id="camera-hud" hidden><span id="camera-marker"></span><strong id="camera-direction"></strong></div>
+            <div class="scan-target" id="scan-target" hidden aria-hidden="true"></div>
           </div>
+          <div class="camera-hud" id="camera-hud" hidden><span class="turn-icon" id="turn-icon" aria-hidden="true">↑</span><div><span id="camera-marker"></span><strong id="camera-direction"></strong><p id="camera-leg"></p></div></div>
           <div class="camera-tools">
             <span id="camera-status" role="status">Камера выключена.</span>
             <button type="button" class="secondary" id="stop-camera" hidden>Выключить</button>
           </div>
         </div>
-      </section>
+      <div class="focus-tip" id="focus-tip" role="status" hidden></div></section>
       <section class="panel planner" aria-labelledby="planner-title">
-        <h2 id="planner-title">Куда идём?</h2>
+        <h2 id="planner-title" tabindex="-1">Куда идём?</h2>
         <label for="start-point">Откуда</label>
         <select id="start-point"></select>
         <label for="query">Куда</label>
@@ -69,6 +75,7 @@
           <p>Выберите место из каталога, чтобы построить маршрут.</p>
         </div>
         <div class="actions" id="actions" hidden>
+          <button type="button" id="view-route" class="secondary">К маршруту</button>
           <button type="button" id="advance" class="primary">Следующая точка</button>
           <button type="button" id="reset" class="secondary">Сбросить</button>
         </div>

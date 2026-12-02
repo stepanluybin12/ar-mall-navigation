@@ -103,3 +103,14 @@ test('Проекция углов и положение для фронталь�
   assert.ok(Math.abs(global.z - 23.36) < 1e-8);
   assert.ok(Math.abs(Math.abs(global.heading) - Math.PI) < 1e-8);
 });
+test('Направления с позиции посетителя при взгляде на север и восток плана', () => {
+  const {turnTo} = require('../route.js');
+  const camera = {x: 0, z: 0, heading: Math.PI};
+  assert.equal(turnTo(camera, {x:10,z:0}).label, 'Поверните направо');
+  assert.equal(turnTo(camera, {x:-10,z:0}).label, 'Поверните налево');
+  assert.equal(turnTo(camera, {x:0,z:10}).label, 'Развернитесь');
+  const faceMarker = {x:0.1,z:-0.36,forwardX:0,forwardZ:1};
+  const fromB1 = onPlan(faceMarker, markers[1], nodes.mid1);
+  assert.ok(fromB1.z > nodes.mid1.z);
+  assert.equal(turnTo(fromB1, nodes.cafe).label, 'Поверните налево');
+});

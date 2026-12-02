@@ -1,0 +1,10 @@
+{
+  "name": "Галерея — навигатор по этажам",
+  "short_name": "Галерея",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111a24",
+  "theme_color": "#111a24"
+}
